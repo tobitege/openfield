@@ -90,7 +90,10 @@ export function statusFor(b: Bundle, seen: Record<string, Set<string>>, nodes: S
 /** One read of the engine: bundle status, each folder's listing, and whether it answered. Cached briefly. */
 async function check(force: boolean) {
   if (!force && cache && Date.now() - cache.at < TTL_MS) return cache;
-  const [seen, nodes] = await Promise.all([seenByFolder(), listNodeClasses()]);
+  // One request first: when the engine does not answer it, the folder listings
+  // would only fail the same way, each after its own timeout.
+  const nodes = await listNodeClasses();
+  const seen = nodes.size ? await seenByFolder() : {};
   cache = { at: Date.now(), value: activeBundles().map((b) => statusFor(b, seen, nodes)), seen, engine: nodes.size > 0 };
   return cache;
 }

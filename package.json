@@ -16,6 +16,7 @@
     "test:model-switch": "tsx scripts/test-model-switch.ts",
     "test:llm-planner": "tsx scripts/test-llm-planner.ts",
     "test:model-slots": "tsx scripts/test-model-slots.ts",
+    "test:preflight": "tsx scripts/test-preflight.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p server/tsconfig.json && tsc -p mcp/tsconfig.json",
     "models": "tsx scripts/fetch-models.ts",
     "doctor": "tsx scripts/doctor.ts",
