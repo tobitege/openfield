@@ -20,7 +20,6 @@
  * layout. Where the look frame and the clay disagree, the shot follows the
  * look frame, so the look frame is drawn on the depth pass.
  */
-import { ltx25Files } from './ltxfiles.js';
 import { slotFile } from './slots.js';
 
 const SIGMAS_STAGE1 = '1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0';
@@ -51,11 +50,11 @@ export function buildStageShotGraph(p: StageShotParams): Record<string, unknown>
   });
   return {
     // ---- loaders ----
-    vvae: { class_type: 'VAELoader', inputs: { vae_name: ltx25Files().videoVae } },
-    unet: { class_type: 'UNETLoader', inputs: { unet_name: ltx25Files().transformer, weight_dtype: 'default' } },
+    vvae: { class_type: 'VAELoader', inputs: { vae_name: slotFile('ltx25.videoVae') } },
+    unet: { class_type: 'UNETLoader', inputs: { unet_name: slotFile('ltx25.transformer'), weight_dtype: 'default' } },
     icl: { class_type: 'LTXICLoRALoaderModelOnly', inputs: { model: ['unet', 0], lora_name: slotFile('ltx25-loras.stage'), strength_model: 1 } },
     upmodel: { class_type: 'LatentUpscaleModelLoader', inputs: { model_name: slotFile('ltx25.upscaler') } },
-    clip: { class_type: 'CLIPLoader', inputs: { clip_name: ltx25Files().textEncoder, type: 'ltxv', device: 'default' } },
+    clip: { class_type: 'CLIPLoader', inputs: { clip_name: slotFile('ltx25.textEncoder'), type: 'ltxv', device: 'default' } },
 
     // ---- inputs: the clay clip (camera, motion, layout) and the look frame (art direction) ----
     clay: { class_type: 'LoadVideo', inputs: { file: p.clay } },

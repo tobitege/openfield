@@ -31,7 +31,7 @@ export interface Preamble { id: number; name: string; text: string; sort: number
 
 export interface ModelFileRef {
   file: string; dir: string; repo: string; path: string; gb: number; gated?: boolean;
-  /** The OPENFIELD_LTX25_* variable that set this file in place of the stock one. */
+  /** Set when a model slot loads this file in place of the stock one: "Setup", or the .env variable. */
   override?: string;
 }
 

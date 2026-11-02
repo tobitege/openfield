@@ -18,7 +18,6 @@
 import {
   NEGATIVE, SIGMAS_REFINE,
 } from './ltx25.js';
-import { ltx25Files } from './ltxfiles.js';
 import { slotFile } from './slots.js';
 
 type Graph = Record<string, unknown>;
@@ -260,10 +259,10 @@ export function buildDreamGraph(p: DreamParams): Graph {
   const baseW = p.width / 2;
   const baseH = p.height / 2;
   Object.assign(g, {
-    unet: { class_type: 'UNETLoader', inputs: { unet_name: ltx25Files().transformer, weight_dtype: 'default' } },
-    clip: { class_type: 'CLIPLoader', inputs: { clip_name: ltx25Files().textEncoder, type: 'ltxv', device: 'default' } },
-    vvae: { class_type: 'VAELoader', inputs: { vae_name: ltx25Files().videoVae } },
-    avae: { class_type: 'VAELoader', inputs: { vae_name: ltx25Files().audioVae } },
+    unet: { class_type: 'UNETLoader', inputs: { unet_name: slotFile('ltx25.transformer'), weight_dtype: 'default' } },
+    clip: { class_type: 'CLIPLoader', inputs: { clip_name: slotFile('ltx25.textEncoder'), type: 'ltxv', device: 'default' } },
+    vvae: { class_type: 'VAELoader', inputs: { vae_name: slotFile('ltx25.videoVae') } },
+    avae: { class_type: 'VAELoader', inputs: { vae_name: slotFile('ltx25.audioVae') } },
 
     pos: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: p.prompt } },
     neg: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: p.negative ?? NEGATIVE } },

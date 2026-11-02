@@ -11,7 +11,6 @@
  * framing, or the guide fights it and the shot dissolves.
  */
 import { snapFrames } from './ltx25.js';
-import { ltx25Files } from './ltxfiles.js';
 import { slotFile } from './slots.js';
 
 export type MirrorControl = 'pose' | 'depth' | 'edges';
@@ -44,12 +43,12 @@ export function buildMirrorGraph(p: MirrorParams): Record<string, unknown> {
   const frames = snapFrames(p.seconds, FPS);
 
   const g: Record<string, any> = {
-    unet: { class_type: 'UNETLoader', inputs: { unet_name: ltx25Files().transformer, weight_dtype: 'default' } },
+    unet: { class_type: 'UNETLoader', inputs: { unet_name: slotFile('ltx25.transformer'), weight_dtype: 'default' } },
     lora: { class_type: 'LoraLoaderModelOnly', inputs: { model: ['unet', 0], lora_name: slotFile('ltx25-loras.mirror'), strength_model: 1.0 } },
     icp: { class_type: 'GetICLoRAParameters', inputs: { iclora_model: ['lora', 0] } },
-    clip: { class_type: 'CLIPLoader', inputs: { clip_name: ltx25Files().textEncoder, type: 'ltxv' } },
-    vvae: { class_type: 'VAELoader', inputs: { vae_name: ltx25Files().videoVae } },
-    avae: { class_type: 'VAELoader', inputs: { vae_name: ltx25Files().audioVae } },
+    clip: { class_type: 'CLIPLoader', inputs: { clip_name: slotFile('ltx25.textEncoder'), type: 'ltxv' } },
+    vvae: { class_type: 'VAELoader', inputs: { vae_name: slotFile('ltx25.videoVae') } },
+    avae: { class_type: 'VAELoader', inputs: { vae_name: slotFile('ltx25.audioVae') } },
     pos: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: p.prompt } },
     neg: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: p.negative ?? NEGATIVE } },
     cond: { class_type: 'LTXVConditioning', inputs: { positive: ['pos', 0], negative: ['neg', 0], frame_rate: FPS } },

@@ -16,8 +16,7 @@ import assert from 'assert/strict';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { ROOT } from '../server/config.js';
-import { LTX25_ENV, LTX25_STOCK, ltx25Files } from '../server/graphs/ltxfiles.js';
-import { MODEL_SLOTS, SLOT_FAMILIES, clearSlotOverrides, resolveSlot, setSlotChoices, slotChoices, slotFile } from '../server/graphs/slots.js';
+import { MODEL_SLOTS, SLOT_FAMILIES, clearSlotOverrides, modelSlot, resolveSlot, setSlotChoices, slotChoices, slotFile } from '../server/graphs/slots.js';
 import { buildLtx25Graph } from '../server/graphs/ltx25.js';
 import { buildEditGraph, editLightning, EDIT_LIGHTNING_2509 } from '../server/graphs/edit.js';
 import { BUNDLES, CORE_FILES, activeBundles, type Bundle } from '../server/models.js';
@@ -27,6 +26,13 @@ import { BLOCKED_ROUTES } from '../server/judge.js';
 import { isUserLora } from '../server/loras.js';
 import { familyHealth, type ModelFamilyState, type ModelSlotState } from '../src/modelSlots.js';
 import { ENTRIES, OUT } from './export-workflows.js';
+
+// The four LTX-2.5 core slots by their short names.
+const LTX_KEYS = ['transformer', 'textEncoder', 'videoVae', 'audioVae'];
+const ltxEach = (f: (k: string) => string) => Object.fromEntries(LTX_KEYS.map((k) => [k, f(k)]));
+const LTX25_STOCK = ltxEach((k) => modelSlot(`ltx25.${k}`)!.stock);
+const LTX25_ENV = ltxEach((k) => modelSlot(`ltx25.${k}`)!.env);
+const ltx25Files = (env: NodeJS.ProcessEnv = process.env) => ltxEach((k) => slotFile(`ltx25.${k}`, env));
 
 let passed = 0;
 let failed = 0;

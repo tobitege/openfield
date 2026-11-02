@@ -19,8 +19,7 @@
  * matches the file on disk byte for byte.
  */
 
-import { LTX25_STOCK } from './graphs/ltxfiles.js';
-import { MODEL_SLOTS, resolveSlot } from './graphs/slots.js';
+import { MODEL_SLOTS, modelSlot, resolveSlot } from './graphs/slots.js';
 
 export interface ModelFile {
   /** Filename ComfyUI must see. Referenced verbatim by a graph builder. */
@@ -79,6 +78,8 @@ export interface Bundle {
 }
 
 const HF = (repo: string, path: string, gb: number, gated = false) => ({ repo, path, gb, gated });
+/** A slot's stock file (server/graphs/slots.ts), the name its bundle downloads. */
+const stock = (id: string) => modelSlot(id)!.stock;
 
 export const BUNDLES: Bundle[] = [
   {
@@ -87,14 +88,14 @@ export const BUNDLES: Bundle[] = [
     purpose: 'Video + Loop modes on the LTX-2.5 engine. The recommended starting point: it is the only video engine here whose license permits commercial delivery, and its first/last-frame mode closes seamless loops without a post dissolve.',
     license: 'LTX-2.x Community License Agreement (Aug 11, 2026). Free for any use, commercial included, if you (and your affiliates) earn under $10M a year; at $10M or more a paid Commercial Use Agreement is required for anything beyond non-commercial use. Acceptable-use restrictions apply. The Gemma 4 based text encoder ships in this repo under the same license.',
     files: [
-      { file: LTX25_STOCK.transformer, dir: 'diffusion_models',
-        ...HF('Lightricks/LTX-2.5', `diffusion_models/${LTX25_STOCK.transformer}`, 21.5, true) },
-      { file: LTX25_STOCK.textEncoder, dir: 'text_encoders',
-        ...HF('Lightricks/LTX-2.5', `text_encoders/${LTX25_STOCK.textEncoder}`, 15.4, true) },
-      { file: LTX25_STOCK.videoVae, dir: 'vae',
-        ...HF('Lightricks/LTX-2.5', `vae/${LTX25_STOCK.videoVae}`, 1.5, true) },
-      { file: LTX25_STOCK.audioVae, dir: 'vae',
-        ...HF('Lightricks/LTX-2.5', `vae/${LTX25_STOCK.audioVae}`, 0.4, true) },
+      { file: stock('ltx25.transformer'), dir: 'diffusion_models',
+        ...HF('Lightricks/LTX-2.5', `diffusion_models/${stock('ltx25.transformer')}`, 21.5, true) },
+      { file: stock('ltx25.textEncoder'), dir: 'text_encoders',
+        ...HF('Lightricks/LTX-2.5', `text_encoders/${stock('ltx25.textEncoder')}`, 15.4, true) },
+      { file: stock('ltx25.videoVae'), dir: 'vae',
+        ...HF('Lightricks/LTX-2.5', `vae/${stock('ltx25.videoVae')}`, 1.5, true) },
+      { file: stock('ltx25.audioVae'), dir: 'vae',
+        ...HF('Lightricks/LTX-2.5', `vae/${stock('ltx25.audioVae')}`, 0.4, true) },
       { file: 'ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors', dir: 'latent_upscale_models',
         ...HF('Lightricks/LTX-2.5', 'latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors', 1.0, true) },
     ],

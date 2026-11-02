@@ -18,7 +18,6 @@
  *   - euler_ancestral in both passes.
  */
 
-import { ltx25Files } from './ltxfiles.js';
 import { slotFile } from './slots.js';
 
 export type Ltx25Mode = 't2v' | 'i2v' | 'flf2v';
@@ -148,14 +147,14 @@ export function buildLtx25Graph(p: Ltx25Params): Record<string, unknown> {
     // ---- loaders (all standalone in 2.5) ----
     unet: {
       class_type: 'UNETLoader',
-      inputs: { unet_name: p.transformer ?? ltx25Files().transformer, weight_dtype: 'default' },
+      inputs: { unet_name: p.transformer ?? slotFile('ltx25.transformer'), weight_dtype: 'default' },
     },
     clip: {
       class_type: 'CLIPLoader',
-      inputs: { clip_name: ltx25Files().textEncoder, type: 'ltxv', device: 'default' },
+      inputs: { clip_name: slotFile('ltx25.textEncoder'), type: 'ltxv', device: 'default' },
     },
-    vvae: { class_type: 'VAELoader', inputs: { vae_name: ltx25Files().videoVae } },
-    avae: { class_type: 'VAELoader', inputs: { vae_name: ltx25Files().audioVae } },
+    vvae: { class_type: 'VAELoader', inputs: { vae_name: slotFile('ltx25.videoVae') } },
+    avae: { class_type: 'VAELoader', inputs: { vae_name: slotFile('ltx25.audioVae') } },
 
     // ---- conditioning ----
     pos: { class_type: 'CLIPTextEncode', inputs: { clip: ['clip', 0], text: prompt } },

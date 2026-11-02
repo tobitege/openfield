@@ -15,8 +15,8 @@
  * into place only when curl finishes, so an interrupted 21GB pull picks up
  * where it stopped and is never mistaken for a finished file.
  *
- * An LTX-2.5 file replaced through OPENFIELD_LTX25_* (server/graphs/ltxfiles.ts)
- * is checked for under its configured name and never downloaded.
+ * A file chosen for a model slot (Setup > Models or .env, server/graphs/slots.ts)
+ * is checked for under its chosen name and never downloaded.
  */
 import { spawn } from 'child_process';
 import { existsSync, mkdirSync, renameSync, statSync } from 'fs';

@@ -12,8 +12,8 @@
  * own in the loader node, then queue. Each file loads by dropping it onto the
  * ComfyUI canvas. Re-run after changing a builder; the output is deterministic.
  * workflows/README.md is generated alongside, from the graphs themselves.
- * The files always name the stock LTX-2.5 weights, even when this machine's
- * .env sets OPENFIELD_LTX25_* (server/graphs/ltxfiles.ts).
+ * The files always name the stock weights, whatever this machine picks in
+ * Setup > Models or sets in .env (server/graphs/slots.ts).
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
