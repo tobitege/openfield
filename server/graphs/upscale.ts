@@ -16,9 +16,10 @@
  * the source has a track.
  */
 import {
-  NEGATIVE, SIGMAS_REFINE, UPSCALER,
+  NEGATIVE, SIGMAS_REFINE,
 } from './ltx25.js';
 import { ltx25Files } from './ltxfiles.js';
+import { slotFile } from './slots.js';
 
 type Graph = Record<string, unknown>;
 type Link = [string, number];
@@ -274,7 +275,7 @@ export function buildDreamGraph(p: DreamParams): Graph {
       class_type: 'VAEEncodeTiled',
       inputs: { pixels: ['fit', 0], vae: ['vvae', 0], tile_size: 512, overlap: 64, temporal_size: 4096, temporal_overlap: 8 },
     },
-    upmodel: { class_type: 'LatentUpscaleModelLoader', inputs: { model_name: UPSCALER } },
+    upmodel: { class_type: 'LatentUpscaleModelLoader', inputs: { model_name: slotFile('ltx25.upscaler') } },
     up: { class_type: 'LTXVLatentUpsampler', inputs: { samples: ['enc', 0], upscale_model: ['upmodel', 0], vae: ['vvae', 0] } },
 
     // The model is audio-video, so the sampler wants an AV latent. The audio it

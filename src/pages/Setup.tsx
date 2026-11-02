@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { api, type BundleStatus } from '../api';
 import { useStore } from '../store';
 import { RenderTierPicker, VideoDecodePicker } from '../ui';
+import { ModelSlots } from '../ModelSlotsPanel';
+import { describeOverride } from '../modelSlots';
 
 export default function Setup() {
   const [bundles, setBundles] = useState<BundleStatus[] | null>(null);
@@ -29,7 +31,8 @@ export default function Setup() {
             <dt>Check install</dt><dd className="mono">npm run doctor</dd>
           </dl>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0 12px' }}>
+        <ModelSlots onChanged={() => void load(true)} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '20px 0 12px' }}>
           <div className="label">Model bundles</div>
           <button type="button" className="btn sm" disabled={busy} onClick={() => void load(true)}>{busy ? 'Checking...' : 'Re-check'}</button>
         </div>
@@ -46,7 +49,7 @@ export default function Setup() {
               {b.licenseWarning && <div style={{ color: 'var(--accent)', fontSize: 12.5 }}>{b.licenseWarning}</div>}
               {!b.ready && (
                 <div className="compiled">
-                  {b.missingFiles.map((f) => <div key={f.file}>models/{f.dir}/{f.file}  ← {f.override ? `set by ${f.override} in .env (not downloaded)` : `${f.repo}${f.gated ? ' (gated: accept the license on Hugging Face first)' : ''}`}</div>)}
+                  {b.missingFiles.map((f) => <div key={f.file}>models/{f.dir}/{f.file}  ← {f.override ? `${describeOverride(f.override)} (not downloaded)` : `${f.repo}${f.gated ? ' (gated: accept the license on Hugging Face first)' : ''}`}</div>)}
                   {b.missingNodes.map((n) => <div key={n.class}>custom nodes: {n.pack}  ← {n.url}</div>)}
                 </div>
               )}

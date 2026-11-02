@@ -8,6 +8,7 @@
  */
 import { comboOptions, listModelFolder, listNodeClasses } from './comfy.js';
 import { activeBundles, bundle, bundleGb, type Bundle, type ModelFile } from './models.js';
+import { describeOverride } from '../src/modelSlots.js';
 
 /** ComfyUI folder -> the loader node whose enum lists that folder. */
 const LOADER: Partial<Record<ModelFile['dir'], [string, string]>> = {
@@ -47,7 +48,7 @@ export interface BundleStatus {
   missingNodes: { class: string; pack: string; url: string }[];
 }
 
-let cache: { at: number; value: BundleStatus[] } | null = null;
+let cache: { at: number; value: BundleStatus[]; seen: Record<string, Set<string>>; engine: boolean } | null = null;
 const TTL_MS = 15_000;
 
 /**
@@ -91,8 +92,17 @@ export async function preflight(force = false): Promise<BundleStatus[]> {
   if (!force && cache && Date.now() - cache.at < TTL_MS) return cache.value;
   const [seen, nodes] = await Promise.all([seenByFolder(), listNodeClasses()]);
   const value = activeBundles().map((b) => statusFor(b, seen, nodes));
-  cache = { at: Date.now(), value };
+  cache = { at: Date.now(), value, seen, engine: nodes.size > 0 };
   return value;
+}
+
+/**
+ * What each models folder's loader lists, as preflight last read it (the same
+ * cache), and whether the engine answered at all. Setup > Models offers these.
+ */
+export async function folderListings(force = false): Promise<{ seen: Record<string, Set<string>>; engine: boolean }> {
+  await preflight(force);
+  return { seen: cache!.seen, engine: cache!.engine };
 }
 
 /** Invalidate after the engine restarts or new weights land. */
@@ -117,7 +127,7 @@ export function reasonFor(all: BundleStatus[], bundleIds: string[]): string | nu
     const st = all.find((s) => s.id === id);
     const b = bundle(id);
     if (!st || !b || st.ready) continue;
-    const files = st.missingFiles.map((f) => `${f.file} (models/${f.dir}/${f.override ? `, set by ${f.override}` : ''})`);
+    const files = st.missingFiles.map((f) => `${f.file} (models/${f.dir}/${f.override ? `, ${describeOverride(f.override)}` : ''})`);
     const packs = st.missingNodes.map((n) => `${n.pack} custom nodes`);
     problems.push(`${b.label} is missing: ${[...files, ...packs].join(', ')}`);
     if (st.missingFiles.some((f) => f.override)) configured = true;
@@ -127,7 +137,7 @@ export function reasonFor(all: BundleStatus[], bundleIds: string[]): string | nu
   const hints = [
     ...(fetchable ? ['Run "npm run models" to fetch them, or see docs/MODELS.md.'] : []),
     // A configured file is never downloaded; say what has to match instead.
-    ...(configured ? ['A file set in .env must sit in that folder and match the name ComfyUI lists for it exactly, subfolder included.'] : []),
+    ...(configured ? ['A file chosen in Setup or set in .env must sit in that folder and match the name ComfyUI lists for it exactly, subfolder included.'] : []),
   ];
   return `${problems.join('; ')}. ${hints.join(' ')}`;
 }

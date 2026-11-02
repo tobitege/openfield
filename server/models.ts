@@ -19,7 +19,8 @@
  * matches the file on disk byte for byte.
  */
 
-import { LTX25_ENV, LTX25_STOCK, ltx25Overrides, type Ltx25Slot } from './graphs/ltxfiles.js';
+import { LTX25_STOCK } from './graphs/ltxfiles.js';
+import { MODEL_SLOTS, resolveSlot } from './graphs/slots.js';
 
 export interface ModelFile {
   /** Filename ComfyUI must see. Referenced verbatim by a graph builder. */
@@ -54,9 +55,10 @@ export interface ModelFile {
   /** Repo requires accepting a license on the model page before download. */
   gated?: boolean;
   /**
-   * Set when an environment variable replaced the stock file (see
-   * server/graphs/ltxfiles.ts): the variable's name. `file` is then the
-   * configured name, which the installer never downloads.
+   * Set when a model slot loads another file than the stock one (see
+   * server/graphs/slots.ts): "Setup" for a choice in Setup > Models, else the
+   * name of the .env variable. `file` is then that file, which the installer
+   * never downloads.
    */
   override?: string;
 }
@@ -475,26 +477,29 @@ export const bundleGb = (b: Bundle): number =>
   Math.round(b.files.reduce((n, f) => n + f.gb, 0) * 10) / 10;
 
 /**
- * The bundles as this install runs them: a stock LTX-2.5 file that an
- * OPENFIELD_LTX25_* variable replaces is swapped for the configured file, so
- * preflight checks for the file the graphs actually load and the installer
- * does not fetch the stock one in its place. Without overrides this returns
- * BUNDLES unchanged. BUNDLES itself always holds the stock files: docs/MODELS.md
- * is generated from it.
+ * The bundles as this install runs them: a stock file whose model slot loads
+ * another file (chosen in Setup > Models, or set by the slot's variable in
+ * .env, see server/graphs/slots.ts) is swapped for that file, so preflight
+ * checks for the file the graphs actually load and the installer does not
+ * fetch the stock one in its place. Without such choices this returns BUNDLES
+ * unchanged. BUNDLES itself always holds the stock files: docs/MODELS.md is
+ * generated from it.
  */
 export function activeBundles(env: NodeJS.ProcessEnv = process.env): Bundle[] {
-  const set = ltx25Overrides(env);
-  const slots = Object.keys(set) as Ltx25Slot[];
-  if (!slots.length) return BUNDLES;
-  const bySlot = new Map(slots.map((s) => [LTX25_STOCK[s], s]));
+  const swaps = new Map<string, { file: string; by: string }>();
+  for (const s of MODEL_SLOTS) {
+    const r = resolveSlot(s.id, env);
+    if (r.source !== 'stock' && r.file !== s.stock) swaps.set(s.stock, { file: r.file, by: r.source === 'setup' ? 'Setup' : s.env });
+  }
+  if (!swaps.size) return BUNDLES;
   return BUNDLES.map((b) => {
-    if (!b.files.some((f) => bySlot.has(f.file))) return b;
+    if (!b.files.some((f) => swaps.has(f.file))) return b;
     return {
       ...b,
       files: b.files.map((f) => {
-        const s = bySlot.get(f.file);
+        const w = swaps.get(f.file);
         // Never downloaded, so it adds nothing to the bundle's download size.
-        return s ? { ...f, file: set[s]!, override: LTX25_ENV[s], gb: 0 } : f;
+        return w ? { ...f, file: w.file, override: w.by, gb: 0 } : f;
       }),
     };
   });

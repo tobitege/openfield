@@ -30,8 +30,8 @@
  */
 import { LTX25_FPS, snapFrames } from './ltx25.js';
 import { ltx25Files } from './ltxfiles.js';
+import { slotFile } from './slots.js';
 
-const UPSCALER = 'ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors';
 const NEGATIVE = 'pc game, console game, video game, cartoon, childish, ugly, blurry, low quality, text, watermark';
 const SIGMAS = '1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0';
 /** Stage 2 of the official A2V example (3 refine steps after the x2 upsample). */
@@ -383,7 +383,7 @@ export function buildSpeakGraph(p: SpeakParams): Graph {
 
   // ---- stage 2: x2 latent upsample, refine against the ORIGINAL frozen audio ----
   Object.assign(g, {
-    upModel: { class_type: 'LatentUpscaleModelLoader', inputs: { model_name: UPSCALER } },
+    upModel: { class_type: 'LatentUpscaleModelLoader', inputs: { model_name: slotFile('ltx25.upscaler') } },
     up: { class_type: 'LTXVLatentUpsampler', inputs: { samples: s1.video, upscale_model: ['upModel', 0], vae: ['vvae', 0] } },
     inj2: { class_type: 'LTXVImgToVideoInplace', inputs: { vae: ['vvae', 0], image: ['imgPrep', 0], latent: ['up', 0], strength: 1.0, bypass: false } },
     av2: { class_type: 'LTXVConcatAVLatent', inputs: { video_latent: ['inj2', 0], audio_latent: ['audFrozen', 0] } },

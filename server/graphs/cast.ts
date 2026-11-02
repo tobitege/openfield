@@ -22,8 +22,8 @@ import {
   LTX25_FPS, NEGATIVE, snap64, snapFrames,
 } from './ltx25.js';
 import { ltx25Files } from './ltxfiles.js';
+import { slotFile } from './slots.js';
 
-export const INGREDIENTS_LORA = 'ltx-2.5-22b-ic-lora-ingredients-0.9.safetensors';
 /** The example workflow's strength. The 2.3 card says 1.4, the 2.5 table 1.0. */
 export const INGREDIENTS_STRENGTH = 1.3;
 /** The trained bucket (768x448) lives in src/castSheet.ts. Other sizes run, but drift from what the LoRA learned. */
@@ -98,7 +98,7 @@ export function buildCastVideoGraph(p: CastVideoParams): Record<string, unknown>
 
   const g: Record<string, unknown> = {
     unet: { class_type: 'UNETLoader', inputs: { unet_name: ltx25Files().transformer, weight_dtype: 'default' } },
-    icl: { class_type: 'LTXICLoRALoaderModelOnly', inputs: { model: ['unet', 0], lora_name: INGREDIENTS_LORA, strength_model: p.strength ?? INGREDIENTS_STRENGTH } },
+    icl: { class_type: 'LTXICLoRALoaderModelOnly', inputs: { model: ['unet', 0], lora_name: slotFile('ltx25-loras.cast'), strength_model: p.strength ?? INGREDIENTS_STRENGTH } },
     clip: { class_type: 'CLIPLoader', inputs: { clip_name: ltx25Files().textEncoder, type: 'ltxv', device: 'default' } },
     vvae: { class_type: 'VAELoader', inputs: { vae_name: ltx25Files().videoVae } },
     avae: { class_type: 'VAELoader', inputs: { vae_name: ltx25Files().audioVae } },

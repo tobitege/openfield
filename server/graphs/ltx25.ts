@@ -19,6 +19,7 @@
  */
 
 import { ltx25Files } from './ltxfiles.js';
+import { slotFile } from './slots.js';
 
 export type Ltx25Mode = 't2v' | 'i2v' | 'flf2v';
 
@@ -92,7 +93,6 @@ export function withTriggers(prompt: string, loras: Ltx25Lora[]): string {
   return out;
 }
 
-export const UPSCALER = 'ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors';
 
 export const NEGATIVE = 'pc game, console game, video game, cartoon, childish, ugly';
 const SIGMAS_BASE = '1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0';
@@ -319,7 +319,7 @@ export function buildLtx25Graph(p: Ltx25Params): Record<string, unknown> {
   if (!single) {
     // ---- 2x latent upsample + refine pass at full resolution ----
     Object.assign(g, {
-      upmodel: { class_type: 'LatentUpscaleModelLoader', inputs: { model_name: UPSCALER } },
+      upmodel: { class_type: 'LatentUpscaleModelLoader', inputs: { model_name: slotFile('ltx25.upscaler') } },
       up: {
         class_type: 'LTXVLatentUpsampler',
         inputs: { samples: ['sep1', 0], upscale_model: ['upmodel', 0], vae: ['vvae', 0] },
