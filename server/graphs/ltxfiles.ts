@@ -10,7 +10,7 @@
  * A choice in Setup > Models wins over the variable, which wins over the stock
  * file. The values are read when a graph is built, not when this module loads.
  */
-import { clearSlotOverrides, modelSlot, resolveSlot } from './slots.js';
+import { modelSlot, slotFile } from './slots.js';
 
 export type Ltx25Slot = 'transformer' | 'textEncoder' | 'videoVae' | 'audioVae';
 
@@ -24,20 +24,7 @@ export const LTX25_STOCK: Readonly<Record<Ltx25Slot, string>> = each((s) => def(
 /** The environment variable that overrides each slot. */
 export const LTX25_ENV: Readonly<Record<Ltx25Slot, string>> = each((s) => def(s).env);
 
-/** Only the slots that do not load their stock file, with the file they load. */
-export function ltx25Overrides(env: NodeJS.ProcessEnv = process.env): Partial<Record<Ltx25Slot, string>> {
-  const out: Partial<Record<Ltx25Slot, string>> = {};
-  for (const s of SLOTS) {
-    const r = resolveSlot(`ltx25.${s}`, env);
-    if (r.source !== 'stock') out[s] = r.file;
-  }
-  return out;
-}
-
 /** The file each slot loads: a Setup choice, else the variable, else the stock file. */
 export function ltx25Files(env: NodeJS.ProcessEnv = process.env): Record<Ltx25Slot, string> {
-  return each((s) => resolveSlot(`ltx25.${s}`, env).file);
+  return each((s) => slotFile(`ltx25.${s}`, env));
 }
-
-/** See clearSlotOverrides: every slot back to its stock file in this process. */
-export const clearLtx25Overrides = (env: NodeJS.ProcessEnv = process.env): void => clearSlotOverrides(env);

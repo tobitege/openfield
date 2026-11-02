@@ -93,7 +93,6 @@ export function withTriggers(prompt: string, loras: Ltx25Lora[]): string {
   return out;
 }
 
-
 export const NEGATIVE = 'pc game, console game, video game, cartoon, childish, ugly';
 const SIGMAS_BASE = '1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0';
 export const SIGMAS_REFINE = '0.85, 0.7250, 0.4219, 0.0';

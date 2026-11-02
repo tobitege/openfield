@@ -87,23 +87,19 @@ export function statusFor(b: Bundle, seen: Record<string, Set<string>>, nodes: S
   };
 }
 
-/** Status of every bundle. Cached briefly — /api/generate calls this per fire. */
-export async function preflight(force = false): Promise<BundleStatus[]> {
-  if (!force && cache && Date.now() - cache.at < TTL_MS) return cache.value;
+/** One read of the engine: bundle status, each folder's listing, and whether it answered. Cached briefly. */
+async function check(force: boolean) {
+  if (!force && cache && Date.now() - cache.at < TTL_MS) return cache;
   const [seen, nodes] = await Promise.all([seenByFolder(), listNodeClasses()]);
-  const value = activeBundles().map((b) => statusFor(b, seen, nodes));
-  cache = { at: Date.now(), value, seen, engine: nodes.size > 0 };
-  return value;
+  cache = { at: Date.now(), value: activeBundles().map((b) => statusFor(b, seen, nodes)), seen, engine: nodes.size > 0 };
+  return cache;
 }
 
-/**
- * What each models folder's loader lists, as preflight last read it (the same
- * cache), and whether the engine answered at all. Setup > Models offers these.
- */
-export async function folderListings(force = false): Promise<{ seen: Record<string, Set<string>>; engine: boolean }> {
-  await preflight(force);
-  return { seen: cache!.seen, engine: cache!.engine };
-}
+/** Status of every bundle. Cached briefly — /api/generate calls this per fire. */
+export const preflight = async (force = false): Promise<BundleStatus[]> => (await check(force)).value;
+
+/** What each models folder's loader lists (Setup > Models offers these), and whether the engine answered. */
+export const folderListings = async (force = false) => check(force);
 
 /** Invalidate after the engine restarts or new weights land. */
 export function clearPreflightCache(): void {

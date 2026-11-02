@@ -20,9 +20,12 @@ import { LTX25_ENV, LTX25_STOCK, ltx25Files } from '../server/graphs/ltxfiles.js
 import { MODEL_SLOTS, SLOT_FAMILIES, clearSlotOverrides, resolveSlot, setSlotChoices, slotChoices, slotFile } from '../server/graphs/slots.js';
 import { buildLtx25Graph } from '../server/graphs/ltx25.js';
 import { buildEditGraph, editLightning, EDIT_LIGHTNING_2509 } from '../server/graphs/edit.js';
-import { BUNDLES, activeBundles, type Bundle } from '../server/models.js';
+import { BUNDLES, CORE_FILES, activeBundles, type Bundle } from '../server/models.js';
 import { reasonFor, statusFor } from '../server/preflight.js';
-import { parseSlotChoices } from '../server/slotStore.js';
+import { mergeSlotChoices, parseSlotChoices } from '../server/slotStore.js';
+import { BLOCKED_ROUTES } from '../server/judge.js';
+import { isUserLora } from '../server/loras.js';
+import { familyHealth, type ModelFamilyState, type ModelSlotState } from '../src/modelSlots.js';
 import { ENTRIES, OUT } from './export-workflows.js';
 
 let passed = 0;
@@ -102,6 +105,50 @@ check('a stored value that is not an object of names counts as no choice', () =>
   assert.deepEqual(parseSlotChoices('not json'), {});
   assert.deepEqual(parseSlotChoices('["a"]'), {});
   assert.deepEqual(parseSlotChoices('{"qwen.model":"a","qwen.vae":3}'), { 'qwen.model': 'a' });
+});
+
+check('mergeSlotChoices: sets and trims, null goes back to the default, the rest is kept', () => {
+  const cur = { 'qwen.model': 'a.safetensors', 'qwen.vae': 'v.safetensors' };
+  assert.deepEqual(mergeSlotChoices(cur, { 'qwen.model': null, 'flux2.vae': ' f.safetensors ' }), { next: { 'qwen.vae': 'v.safetensors', 'flux2.vae': 'f.safetensors' } });
+  assert.deepEqual(cur, { 'qwen.model': 'a.safetensors', 'qwen.vae': 'v.safetensors' }, 'the current choices are not touched');
+});
+
+check('mergeSlotChoices: one invalid entry rejects the whole change', () => {
+  for (const bad of [null, ['x'], 'x', { 'no.such': 'x' }, { 'qwen.model': '' }, { 'qwen.model': 3 }, { 'qwen.model': 'a\nb' }, { 'qwen.model': 'x'.repeat(401) }]) {
+    assert.ok('error' in mergeSlotChoices({}, bad), JSON.stringify(bad));
+  }
+  assert.ok('error' in mergeSlotChoices({}, { 'qwen.vae': 'ok.safetensors', 'no.such': 'x' }));
+});
+
+check('the judge preview cannot change the model slots', () => {
+  assert.ok(BLOCKED_ROUTES.has('PUT /api/model-slots'));
+});
+
+check('a LoRA picked for a slot is not offered as your own LoRA', () => {
+  const mine = 'sub\\my-ingredients-v2.safetensors';
+  assert.equal(isUserLora(mine), true);
+  try {
+    setSlotChoices({ 'ltx25-loras.cast': mine });
+    assert.equal(isUserLora(mine), false);
+  } finally {
+    setSlotChoices({});
+  }
+  assert.equal(isUserLora(slotFile('ltx25-loras.cast')), false, 'the stock file stays built in');
+});
+
+check('core files are the non-optional bundles: Qwen-Image and LTX-2.5 yes, Edit and app LoRAs no', () => {
+  for (const id of ['qwen.model', 'qwen.textEncoder', 'ltx25.transformer', 'ltx25.upscaler']) assert.ok(CORE_FILES.has(slotFile(id)), id);
+  for (const id of ['qwen.editModel', 'ltx25-loras.cast', 'flux2.model', 'h3.model', 'zimage.control']) assert.ok(!CORE_FILES.has(slotFile(id)), id);
+});
+
+check('familyHealth: only a required file that is missing is an error', () => {
+  const slot = (present: boolean | null, required: boolean) => ({ present, required }) as ModelSlotState;
+  const fam = (...slots: ModelSlotState[]) => ({ slots }) as ModelFamilyState;
+  assert.equal(familyHealth(fam(slot(true, true), slot(false, false))), 'ok', 'an optional stock file may be absent');
+  assert.equal(familyHealth(fam(slot(true, true), slot(false, true))), 'missing');
+  assert.equal(familyHealth(fam(slot(false, false), slot(false, false))), 'absent');
+  assert.equal(familyHealth(fam(slot(false, true), slot(false, false))), 'missing', 'a chosen file that is missing is an error even in an absent family');
+  assert.equal(familyHealth(fam(slot(null, true))), 'unknown');
 });
 
 check('clearSlotOverrides removes every slot variable and every Setup choice', () => {

@@ -5,7 +5,7 @@
  * Lightricks publishes with the LoRA
  * (LTX-2.5_ICLoRA_Layout_To_Render_Two_Stage_Distilled.json), flattened to API
  * format. Changes from the official graph:
- *   - our int8 transformer and Gemma 4 encoder (the ltx25Files() slots in ltxfiles.ts)
+ *   - our int8 transformer and Gemma 4 encoder (the ltx25 slots in slots.ts)
  *     in place of the bf16 files;
  *   - plain CLIPTextEncode only: the official graph can route the prompt to
  *     Lightricks' hosted Gemma API instead, which never runs locally;
@@ -22,7 +22,6 @@
  */
 import { ltx25Files } from './ltxfiles.js';
 import { slotFile } from './slots.js';
-
 
 const SIGMAS_STAGE1 = '1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0';
 const SIGMAS_STAGE2 = '0.909375, 0.725, 0.421875, 0.0';

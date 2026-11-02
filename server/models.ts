@@ -473,6 +473,9 @@ export const BUNDLES: Bundle[] = [
 
 export const bundle = (id: string): Bundle | undefined => BUNDLES.find((b) => b.id === id);
 
+/** The stock files of the core install (bundles that are not optional). */
+export const CORE_FILES = new Set(BUNDLES.filter((b) => !b.optional).flatMap((b) => b.files.map((f) => f.file)));
+
 export const bundleGb = (b: Bundle): number =>
   Math.round(b.files.reduce((n, f) => n + f.gb, 0) * 10) / 10;
 

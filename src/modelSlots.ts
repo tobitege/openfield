@@ -17,6 +17,8 @@ export interface ModelSlotState {
   source: SlotSource;
   /** Whether ComfyUI lists `file`; null when the engine could not be asked. */
   present: boolean | null;
+  /** Its absence is a problem: a chosen file, or a stock file of the core install. */
+  required: boolean;
 }
 
 export interface ModelFamilyState {
@@ -31,6 +33,17 @@ export interface ModelSlotsState {
   /** What each folder's loader lists, keyed by folder. Empty when the engine is down. */
   options: Record<string, string[]>;
   engine: boolean;
+}
+
+/**
+ * A family's state for Setup > Models: a required file is missing, nothing of
+ * it is installed, all is well, or the engine could not be asked. A stock file
+ * of an optional bundle (Edit, an app's LoRA) that is absent is not an error.
+ */
+export function familyHealth(f: ModelFamilyState): 'ok' | 'missing' | 'absent' | 'unknown' {
+  if (f.slots.some((s) => s.present === null)) return 'unknown';
+  if (f.slots.some((s) => s.present === false && s.required)) return 'missing';
+  return f.slots.some((s) => s.present) ? 'ok' : 'absent';
 }
 
 /** How a replaced stock file came to be replaced, for messages ("Setup" or a variable name). */

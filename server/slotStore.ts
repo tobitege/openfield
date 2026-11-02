@@ -11,7 +11,7 @@ import Database from 'better-sqlite3';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { config } from './config.js';
-import { setSlotChoices } from './graphs/slots.js';
+import { modelSlot, setSlotChoices } from './graphs/slots.js';
 
 export const SLOT_CHOICES_KEY = 'model_slots';
 
@@ -25,6 +25,25 @@ export function parseSlotChoices(raw: string | undefined): Record<string, string
   } catch {
     return {};
   }
+}
+
+/** A file name as ComfyUI lists it: one line, no control characters, a sane length. */
+const okName = (v: string) => v.length > 0 && v.length <= 400 && !/[\u0000-\u001f\u007f]/.test(v);
+
+/**
+ * Apply changes (slot id -> file, or null to go back to .env or the stock
+ * file) to the current choices. Any invalid entry rejects the whole change.
+ */
+export function mergeSlotChoices(current: Readonly<Record<string, string>>, changes: unknown): { next: Record<string, string> } | { error: string } {
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return { error: 'choices is an object of slot id -> file name (or null)' };
+  const next: Record<string, string> = { ...current };
+  for (const [id, v] of Object.entries(changes as Record<string, unknown>)) {
+    if (!modelSlot(id)) return { error: `unknown model slot: ${id}` };
+    if (v === null) { delete next[id]; continue; }
+    if (typeof v !== 'string' || !okName(v.trim())) return { error: `${id}: a file name as ComfyUI lists it, or null` };
+    next[id] = v.trim();
+  }
+  return { next };
 }
 
 /** Read the saved choices into this process (for scripts). No database yet: no choices. */
