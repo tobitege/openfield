@@ -101,7 +101,10 @@ async function check(force: boolean) {
 export const preflight = async (force = false): Promise<BundleStatus[]> => (await check(force)).value;
 
 /** What each models folder's loader lists (Setup > Models offers these), and whether the engine answered. */
-export const folderListings = async (force = false) => check(force);
+export async function folderListings(force = false): Promise<{ seen: Record<string, Set<string>>; engine: boolean }> {
+  const { seen, engine } = await check(force);
+  return { seen, engine };
+}
 
 /** Invalidate after the engine restarts or new weights land. */
 export function clearPreflightCache(): void {

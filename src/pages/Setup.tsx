@@ -30,7 +30,7 @@ export default function Setup() {
             <dt>Check install</dt><dd className="mono">npm run doctor</dd>
           </dl>
         </div>
-        <ModelSlots onChanged={() => void load(true)} />
+        <ModelSlots onChanged={() => void load()} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '20px 0 12px' }}>
           <div className="label">Model bundles</div>
           <button type="button" className="btn sm" disabled={busy} onClick={() => void load(true)}>{busy ? 'Checking...' : 'Re-check'}</button>

@@ -13,7 +13,9 @@ function SlotRow({ slot, options, busy, onPick }: {
   busy: boolean;
   onPick: (file: string | null) => void;
 }) {
-  const fallback = slot.envValue ?? slot.stock;
+  // A variable that names the stock file changes nothing (resolveSlot), so it is no .env default.
+  const fromEnv = !!slot.envValue && slot.envValue !== slot.stock;
+  const fallback = fromEnv ? slot.envValue! : slot.stock;
   const value = slot.source === 'setup' ? slot.file : '';
   // The current pick stays selectable even when ComfyUI does not list it (any more).
   const list = value && !options.includes(value) ? [value, ...options] : options;
@@ -23,7 +25,7 @@ function SlotRow({ slot, options, busy, onPick }: {
       <div style={{ minWidth: 0 }}>
         <select className="field slot-select" value={value} disabled={busy} title={slot.file}
           onChange={(e) => onPick(e.target.value || null)}>
-          <option value="">Default: {fallback}{slot.envValue ? ' (.env)' : ' (stock)'}</option>
+          <option value="">Default: {fallback}{fromEnv ? ' (.env)' : ' (stock)'}</option>
           {list.filter((f) => f !== fallback || value === f).map((f) => (
             <option key={f} value={f}>
               {f}{f === slot.stock ? ' · stock' : ''}{options.includes(f) ? '' : ' (not found)'}

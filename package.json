@@ -23,6 +23,7 @@
     "test:slots-zimage": "tsx scripts/test-slot-family.ts zimage",
     "test:slots-h3": "tsx scripts/test-slot-family.ts h3",
     "test:preflight": "tsx scripts/test-preflight.ts",
+    "test:setup-models": "tsx scripts/test-setup-models.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p server/tsconfig.json && tsc -p mcp/tsconfig.json",
     "models": "tsx scripts/fetch-models.ts",
     "doctor": "tsx scripts/doctor.ts",

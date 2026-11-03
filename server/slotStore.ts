@@ -58,7 +58,7 @@ export function loadSavedSlotChoices(): void {
     } finally {
       db.close();
     }
-  } catch {
-    // An unreadable or older database: the scripts fall back to .env and the stock files.
+  } catch (e) {
+    console.warn(`Could not read the Setup > Models picks from ${file} (${e instanceof Error ? e.message : e}); checking for the .env and stock files only.`);
   }
 }
