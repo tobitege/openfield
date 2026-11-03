@@ -19,7 +19,7 @@
  * matches the file on disk byte for byte.
  */
 
-import { LTX25_ENV, LTX25_STOCK, ltx25Overrides, type Ltx25Slot } from './graphs/ltxfiles.js';
+import { MODEL_SLOTS, modelSlot, resolveSlot } from './graphs/slots.js';
 
 export interface ModelFile {
   /** Filename ComfyUI must see. Referenced verbatim by a graph builder. */
@@ -54,9 +54,10 @@ export interface ModelFile {
   /** Repo requires accepting a license on the model page before download. */
   gated?: boolean;
   /**
-   * Set when an environment variable replaced the stock file (see
-   * server/graphs/ltxfiles.ts): the variable's name. `file` is then the
-   * configured name, which the installer never downloads.
+   * Set when a model slot loads another file than the stock one (see
+   * server/graphs/slots.ts): "Setup" for a choice in Setup > Models, else the
+   * name of the .env variable. `file` is then that file, which the installer
+   * never downloads.
    */
   override?: string;
 }
@@ -77,6 +78,8 @@ export interface Bundle {
 }
 
 const HF = (repo: string, path: string, gb: number, gated = false) => ({ repo, path, gb, gated });
+/** A slot's stock file (server/graphs/slots.ts), the name its bundle downloads. */
+const stock = (id: string) => modelSlot(id)!.stock;
 
 export const BUNDLES: Bundle[] = [
   {
@@ -85,14 +88,14 @@ export const BUNDLES: Bundle[] = [
     purpose: 'Video + Loop modes on the LTX-2.5 engine. The recommended starting point: it is the only video engine here whose license permits commercial delivery, and its first/last-frame mode closes seamless loops without a post dissolve.',
     license: 'LTX-2.x Community License Agreement (Aug 11, 2026). Free for any use, commercial included, if you (and your affiliates) earn under $10M a year; at $10M or more a paid Commercial Use Agreement is required for anything beyond non-commercial use. Acceptable-use restrictions apply. The Gemma 4 based text encoder ships in this repo under the same license.',
     files: [
-      { file: LTX25_STOCK.transformer, dir: 'diffusion_models',
-        ...HF('Lightricks/LTX-2.5', `diffusion_models/${LTX25_STOCK.transformer}`, 21.5, true) },
-      { file: LTX25_STOCK.textEncoder, dir: 'text_encoders',
-        ...HF('Lightricks/LTX-2.5', `text_encoders/${LTX25_STOCK.textEncoder}`, 15.4, true) },
-      { file: LTX25_STOCK.videoVae, dir: 'vae',
-        ...HF('Lightricks/LTX-2.5', `vae/${LTX25_STOCK.videoVae}`, 1.5, true) },
-      { file: LTX25_STOCK.audioVae, dir: 'vae',
-        ...HF('Lightricks/LTX-2.5', `vae/${LTX25_STOCK.audioVae}`, 0.4, true) },
+      { file: stock('ltx25.transformer'), dir: 'diffusion_models',
+        ...HF('Lightricks/LTX-2.5', `diffusion_models/${stock('ltx25.transformer')}`, 21.5, true) },
+      { file: stock('ltx25.textEncoder'), dir: 'text_encoders',
+        ...HF('Lightricks/LTX-2.5', `text_encoders/${stock('ltx25.textEncoder')}`, 15.4, true) },
+      { file: stock('ltx25.videoVae'), dir: 'vae',
+        ...HF('Lightricks/LTX-2.5', `vae/${stock('ltx25.videoVae')}`, 1.5, true) },
+      { file: stock('ltx25.audioVae'), dir: 'vae',
+        ...HF('Lightricks/LTX-2.5', `vae/${stock('ltx25.audioVae')}`, 0.4, true) },
       { file: 'ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors', dir: 'latent_upscale_models',
         ...HF('Lightricks/LTX-2.5', 'latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors', 1.0, true) },
     ],
@@ -471,30 +474,36 @@ export const BUNDLES: Bundle[] = [
 
 export const bundle = (id: string): Bundle | undefined => BUNDLES.find((b) => b.id === id);
 
+/** The stock files of the core install (bundles that are not optional). */
+export const CORE_FILES = new Set(BUNDLES.filter((b) => !b.optional).flatMap((b) => b.files.map((f) => f.file)));
+
 export const bundleGb = (b: Bundle): number =>
   Math.round(b.files.reduce((n, f) => n + f.gb, 0) * 10) / 10;
 
 /**
- * The bundles as this install runs them: a stock LTX-2.5 file that an
- * OPENFIELD_LTX25_* variable replaces is swapped for the configured file, so
- * preflight checks for the file the graphs actually load and the installer
- * does not fetch the stock one in its place. Without overrides this returns
- * BUNDLES unchanged. BUNDLES itself always holds the stock files: docs/MODELS.md
- * is generated from it.
+ * The bundles as this install runs them: a stock file whose model slot loads
+ * another file (chosen in Setup > Models, or set by the slot's variable in
+ * .env, see server/graphs/slots.ts) is swapped for that file, so preflight
+ * checks for the file the graphs actually load and the installer does not
+ * fetch the stock one in its place. Without such choices this returns BUNDLES
+ * unchanged. BUNDLES itself always holds the stock files: docs/MODELS.md is
+ * generated from it.
  */
 export function activeBundles(env: NodeJS.ProcessEnv = process.env): Bundle[] {
-  const set = ltx25Overrides(env);
-  const slots = Object.keys(set) as Ltx25Slot[];
-  if (!slots.length) return BUNDLES;
-  const bySlot = new Map(slots.map((s) => [LTX25_STOCK[s], s]));
+  const swaps = new Map<string, { file: string; by: string }>();
+  for (const s of MODEL_SLOTS) {
+    const r = resolveSlot(s.id, env);
+    if (r.source !== 'stock' && r.file !== s.stock) swaps.set(s.stock, { file: r.file, by: r.source === 'setup' ? 'Setup' : s.env });
+  }
+  if (!swaps.size) return BUNDLES;
   return BUNDLES.map((b) => {
-    if (!b.files.some((f) => bySlot.has(f.file))) return b;
+    if (!b.files.some((f) => swaps.has(f.file))) return b;
     return {
       ...b,
       files: b.files.map((f) => {
-        const s = bySlot.get(f.file);
+        const w = swaps.get(f.file);
         // Never downloaded, so it adds nothing to the bundle's download size.
-        return s ? { ...f, file: set[s]!, override: LTX25_ENV[s], gb: 0 } : f;
+        return w ? { ...f, file: w.file, override: w.by, gb: 0 } : f;
       }),
     };
   });

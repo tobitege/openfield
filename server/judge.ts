@@ -233,6 +233,7 @@ export const RENDER_ROUTES = new Set([
 /** Routes that change the machine rather than make a render. */
 export const BLOCKED_ROUTES = new Set([
   'PUT /api/settings',
+  'PUT /api/model-slots',
   'POST /api/projects',
   'POST /api/phone/start',
   'POST /api/engine/start',

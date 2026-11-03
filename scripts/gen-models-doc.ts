@@ -6,7 +6,7 @@
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { BUNDLES, bundleGb } from '../server/models.js';
-import { LTX25_ENV, LTX25_STOCK, type Ltx25Slot } from '../server/graphs/ltxfiles.js';
+import { MODEL_SLOTS, SLOT_FAMILIES } from '../server/graphs/slots.js';
 import { ROOT } from '../server/config.js';
 
 // Shared files (the edit bundle reuses qwen's encoder, VAE and LoRA) count once.
@@ -67,38 +67,42 @@ for (const b of BUNDLES) {
 lines.push('🔒 = gated repo. Open the model page, accept the license, then set `HF_TOKEN`.');
 lines.push('');
 
-// The four LTX-2.5 slots and their variables come from server/graphs/ltxfiles.ts.
-const ltx = BUNDLES.find((b) => b.id === 'ltx25')!;
-const dirOf = (file: string) => ltx.files.find((f) => f.file === file)!.dir;
+// The model slots and their variables come from server/graphs/slots.ts.
 lines.push(
-  '## Other LTX-2.5 weights',
+  '## Other weights for the same model',
   '',
-  'Every LTX-2.5 app loads the same four files. Each one can be swapped for another',
-  'file, for example a fine-tune or a different quantization of LTX-2.5, by setting',
-  'its variable in `.env`:',
+  'Each model family loads its files through named slots. A slot can take another',
+  'file of the same model, for example a fine-tune or a different quantization:',
   '',
-  '| Variable | Replaces | Folder |',
-  '| --- | --- | --- |',
-  ...(Object.keys(LTX25_STOCK) as Ltx25Slot[]).map(
-    (s) => `| \`${LTX25_ENV[s]}\` | \`${LTX25_STOCK[s]}\` | \`models/${dirOf(LTX25_STOCK[s])}/\` |`,
-  ),
-  '',
-  'The value is the name exactly as ComfyUI lists it in that loader. A file in a',
-  'subfolder keeps the subfolder, and ComfyUI on Windows writes it with a backslash:',
+  '- **Setup > Models** in the app lists, for each slot, the files ComfyUI has in',
+  '  that folder. A pick there applies to the next render, no restart needed.',
+  '- **`.env`**: set the slot\'s variable to the name exactly as ComfyUI lists it in',
+  '  that loader. A file in a subfolder keeps the subfolder, and ComfyUI on Windows',
+  '  writes it with a backslash. Restart OpenField after a change.',
   '',
   '```',
   'OPENFIELD_LTX25_TRANSFORMER=ltx25\\my-ltx25-finetune-fp8.safetensors',
   '```',
   '',
-  'Restart OpenField after a change. Setup and `npm run doctor` then check for the',
-  'configured file in place of the stock one, and `npm run models` never downloads',
-  'a configured file: put it in the folder yourself. Variables left unset keep the',
-  'stock file. The latent upscaler is not configurable.',
+  'A pick in Setup wins over `.env`, which wins over the stock file. Setup and',
+  '`npm run doctor` then check for the chosen file in place of the stock one, and',
+  '`npm run models` never downloads a chosen file: put it in the folder yourself.',
   '',
-  'Use weights that keep the LTX-2.5 architecture: the graphs, step counts and',
-  'IC-LoRAs (Effects, Mirror, Reshoot, Cast, Stage, HDR) are made for the stock',
-  'distilled model. A model with LoRAs merged in can behave differently under those',
-  'IC-LoRAs; try each app you use. `npm run workflows` always writes the stock names.',
+);
+for (const fam of SLOT_FAMILIES) {
+  lines.push(`### ${fam.label}`, '', fam.note, '', '| Slot | Variable | Stock file | Folder |', '| --- | --- | --- | --- |');
+  for (const s of MODEL_SLOTS.filter((x) => x.family === fam.id)) {
+    lines.push(`| ${s.label} | \`${s.env}\` | \`${s.stock}\` | \`models/${s.dir}/\` |`);
+  }
+  lines.push('');
+}
+lines.push(
+  'Use weights that keep the architecture of the slot: the graphs, step counts and',
+  'LoRAs are made for the stock files. For LTX-2.5 that includes the IC-LoRAs of',
+  'Effects, Mirror, Reshoot, Cast, Stage and HDR; a model with LoRAs merged in can',
+  'behave differently under them, so try each app you use. Another architecture',
+  '(Wan, HunyuanVideo) needs its own graph builder. `npm run workflows` always writes',
+  'the stock names.',
   '',
 );
 

@@ -15,8 +15,8 @@
  * into place only when curl finishes, so an interrupted 21GB pull picks up
  * where it stopped and is never mistaken for a finished file.
  *
- * An LTX-2.5 file replaced through OPENFIELD_LTX25_* (server/graphs/ltxfiles.ts)
- * is checked for under its configured name and never downloaded.
+ * A file chosen for a model slot (Setup > Models or .env, server/graphs/slots.ts)
+ * is checked for under its chosen name and never downloaded.
  */
 import { spawn } from 'child_process';
 import { existsSync, mkdirSync, renameSync, statSync } from 'fs';
@@ -25,6 +25,8 @@ import { activeBundles, bundleGb, type Bundle, type ModelFile } from '../server/
 import { config } from '../server/config.js';
 import { getStatus } from '../server/comfy.js';
 import { preflight } from '../server/preflight.js';
+import { loadSavedSlotChoices } from '../server/slotStore.js';
+import { describeOverride } from '../src/modelSlots.js';
 
 const args = process.argv.slice(2);
 const has = (f: string) => args.includes(f);
@@ -36,8 +38,9 @@ const valueOf = (f: string): string | undefined => {
 const DEST = valueOf('--dest') || config.comfyModelsDir;
 const TOKEN = process.env.HF_TOKEN || '';
 const DRY = has('--dry-run');
-// The manifest with any OPENFIELD_LTX25_* file in place of the stock one it
-// replaces: such a file is checked for, never downloaded.
+// The manifest with every file chosen in Setup > Models or set in .env in place
+// of the stock one it replaces: such a file is checked for, never downloaded.
+loadSavedSlotChoices();
 const BUNDLES = activeBundles();
 
 const c = {
@@ -128,7 +131,7 @@ async function list(): Promise<void> {
     const state = missing.length === 0 ? c.ok(' OK  ') : c.bad('MISS ');
     console.log(`${state} ${c.bold(b.id.padEnd(10))} ${b.label}  ${c.dim(`${bundleGb(b)} GB${b.optional ? ' · optional' : ''}`)}`);
     if (b.licenseWarning) console.log(`       ${c.warn(b.licenseWarning)}`);
-    for (const f of missing) console.log(c.dim(`       missing  models/${f.dir}/${f.file}${f.override ? `  (set by ${f.override})` : ''}`));
+    for (const f of missing) console.log(c.dim(`       missing  models/${f.dir}/${f.file}${f.override ? `  (${describeOverride(f.override)})` : ''}`));
     for (const n of packsOf([b])) console.log(c.dim(`       needs custom nodes: ${n.pack}  ${n.url}`));
   }
   console.log('');
@@ -184,7 +187,7 @@ async function main(): Promise<void> {
   // LoRA); fetch each file once.
   const wanted = [...new Map(bundles.flatMap((b) => b.files).map((f) => [`${f.dir}/${f.file}`, f])).values()];
   const absent = wanted.filter((f) => !check.has(f));
-  // A file set by an OPENFIELD_LTX25_* variable has no download source here.
+  // A file chosen in Setup or set in .env has no download source here.
   const configured = absent.filter((f) => f.override);
   const todo = absent.filter((f) => !f.override);
   const skipped = wanted.length - absent.length;
@@ -202,7 +205,7 @@ async function main(): Promise<void> {
   }
 
   for (const f of configured) {
-    console.log(c.warn(`Not found: models/${f.dir}/${f.file}, set by ${f.override}. It is not downloaded; put it there, or fix the name in .env.`));
+    console.log(c.warn(`Not found: models/${f.dir}/${f.file}, ${describeOverride(f.override!)}. It is not downloaded; put it there, or pick another file in Setup > Models or .env.`));
   }
 
   if (!todo.length) {

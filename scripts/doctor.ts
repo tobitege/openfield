@@ -11,6 +11,8 @@ import { join } from 'path';
 import { config } from '../server/config.js';
 import { getStatus } from '../server/comfy.js';
 import { preflight } from '../server/preflight.js';
+import { loadSavedSlotChoices } from '../server/slotStore.js';
+import { describeOverride } from '../src/modelSlots.js';
 import { apiUp, ensureProxy, isLocal, stopProxy } from '../server/engine.js';
 
 const c = {
@@ -72,13 +74,14 @@ if (!isLocal()) {
 
 // --- weights ---
 if (status.up) {
+  loadSavedSlotChoices();
   const bundles = await preflight(true);
   const core = bundles.filter((b) => !b.optional);
   const ready = bundles.filter((b) => b.ready);
   if (ready.length) pass('Models', `ready: ${ready.map((b) => b.id).join(', ')}`);
   for (const b of core.filter((x) => !x.ready)) {
     fail(`Models · ${b.id}`, `${b.missingFiles.length} file(s) missing`);
-    for (const f of b.missingFiles) console.log(c.dim(`       models/${f.dir}/${f.file}${f.override ? `  (set by ${f.override} in .env; not downloaded)` : ''}`));
+    for (const f of b.missingFiles) console.log(c.dim(`       models/${f.dir}/${f.file}${f.override ? `  (${describeOverride(f.override)}; not downloaded)` : ''}`));
   }
   const optMissing = bundles.filter((b) => b.optional && !b.ready);
   if (optMissing.length) {
