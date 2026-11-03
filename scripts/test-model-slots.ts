@@ -13,19 +13,25 @@
  *   - docs/MODELS.md is the same whatever .env sets;
  *   - `npm run models` fetches the stock files without variables, and with
  *     every slot set no configured file and no stock file a slot replaces;
- *   - a failed render names only the configured files it depends on.
+ *   - a failed render names only the configured files it depends on;
+ *   - Setup > Models: a pick wins over the variable, picking the stock file
+ *     undoes the variable, stored and sent choices are checked, and the judge
+ *     preview cannot change them.
  */
 import assert from 'assert/strict';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { ROOT } from '../server/config.js';
-import { MODEL_SLOTS, SLOT_FAMILIES, clearSlotOverrides, configuredSlots, resolveSlot, slotFailureNote, slotFile, withSlotNote, type SlotId } from '../server/graphs/slots.js';
+import { MODEL_SLOTS, SLOT_FAMILIES, clearSlotOverrides, configuredSlots, resolveSlot, setSlotChoices, slotChoices, slotFailureNote, slotFile, withSlotNote, type SlotId } from '../server/graphs/slots.js';
 import { buildLtx25Graph } from '../server/graphs/ltx25.js';
 import { EDIT_LIGHTNING_2509, editLightning } from '../server/graphs/edit.js';
-import { BUNDLES, activeBundles } from '../server/models.js';
+import { BUNDLES, CORE_FILES, activeBundles } from '../server/models.js';
 import { reasonFor, statusFor } from '../server/preflight.js';
 import { isUserLora } from '../server/loras.js';
-import { CUSTOM, ENTRIES, STOCK_NAMES, built, byId, check, committed, envFor, fetched, listing, loads, report, stock, withEnv, type Graph } from './slot-checks.js';
+import { mergeSlotChoices, parseSlotChoices } from '../server/slotStore.js';
+import { BLOCKED_ROUTES } from '../server/judge.js';
+import { familyHealth, type ModelFamilyState, type ModelSlotState } from '../src/modelSlots.js';
+import { CUSTOM, ENTRIES, PICKED, STOCK_NAMES, built, byId, check, committed, envFor, fetched, listing, loads, report, stock, withChoices, withEnv, type Graph } from './slot-checks.js';
 
 // This machine's .env may set slots; every check starts from none.
 clearSlotOverrides();
@@ -72,10 +78,12 @@ check('no server source outside slots.ts and the manifest spells out a stock nam
   assert.deepEqual(hits, []);
 });
 
-check('clearSlotOverrides removes every slot variable and nothing else', () => {
+check('clearSlotOverrides removes every slot variable and every Setup choice, and nothing else', () => {
   const env: NodeJS.ProcessEnv = { OTHER: 'x', ...envFor(MODEL_SLOTS) };
+  setSlotChoices({ 'qwen.model': 'a.safetensors' });
   clearSlotOverrides(env);
   assert.deepEqual(env, { OTHER: 'x' });
+  assert.deepEqual(slotChoices(), {});
 });
 
 check('without variables each graph equals the committed workflows/*.json', () => {
@@ -174,6 +182,98 @@ check('the message for a missing stock file still points at npm run models and n
   const msg = reasonFor([st], ['ltx25'])!;
   assert.match(msg, /npm run models/);
   assert.doesNotMatch(msg, /slot "|set by/);
+});
+
+console.log('\nSetup > Models');
+
+check('a pick wins over the variable, for every slot', () => {
+  withChoices(PICKED, envFor(MODEL_SLOTS), () => {
+    for (const s of MODEL_SLOTS) assert.deepEqual(resolveSlot(s.id), { file: PICKED[s.id], source: 'setup' });
+    assert.deepEqual(configuredSlots().map((c) => c.file), MODEL_SLOTS.map((s) => PICKED[s.id]));
+  });
+});
+
+check('picking the stock file undoes the variable: the stock file loads and nothing counts as configured', () => {
+  const picks = Object.fromEntries(MODEL_SLOTS.map((s) => [s.id, s.stock]));
+  withChoices(picks, envFor(MODEL_SLOTS), () => {
+    for (const s of MODEL_SLOTS) assert.deepEqual(resolveSlot(s.id), { file: s.stock, source: 'setup' });
+    assert.deepEqual(configuredSlots(), []);
+    assert.equal(activeBundles(), BUNDLES);
+    const differ = ENTRIES.filter((e) => built(e) !== stock(e.file)).map((e) => e.file);
+    assert.deepEqual(differ, []);
+  });
+});
+
+check('setSlotChoices drops unknown slots and blank values, and trims', () => {
+  withChoices({ 'qwen.model': '  a.safetensors ', 'no.such': 'x', 'qwen.vae': '  ' }, {}, () => {
+    assert.deepEqual(slotChoices(), { 'qwen.model': 'a.safetensors' });
+  });
+});
+
+check('a stored value that is not an object of names counts as no choice', () => {
+  assert.deepEqual(parseSlotChoices(undefined), {});
+  assert.deepEqual(parseSlotChoices('not json'), {});
+  assert.deepEqual(parseSlotChoices('["a"]'), {});
+  assert.deepEqual(parseSlotChoices('{"qwen.model":"a","qwen.vae":3}'), { 'qwen.model': 'a' });
+});
+
+check('mergeSlotChoices: sets and trims, null goes back to the default, the rest is kept', () => {
+  const cur = { 'qwen.model': 'a.safetensors', 'qwen.vae': 'v.safetensors' };
+  assert.deepEqual(mergeSlotChoices(cur, { 'qwen.model': null, 'flux2.vae': ' f.safetensors ' }), { next: { 'qwen.vae': 'v.safetensors', 'flux2.vae': 'f.safetensors' } });
+  assert.deepEqual(cur, { 'qwen.model': 'a.safetensors', 'qwen.vae': 'v.safetensors' }, 'the current choices are not touched');
+});
+
+check('mergeSlotChoices: one invalid entry rejects the whole change', () => {
+  for (const bad of [null, [], 'x', { 'no.such': 'x' }, { 'qwen.vae': 3 }, { 'qwen.vae': '  ' }, { 'qwen.vae': 'a\nb' }, { 'qwen.vae': 'x'.repeat(401) }]) {
+    assert.ok('error' in mergeSlotChoices({}, bad), JSON.stringify(bad));
+  }
+  assert.ok('error' in mergeSlotChoices({}, { 'qwen.vae': 'ok.safetensors', 'no.such': 'x' }));
+});
+
+check('the judge preview cannot change the picks', () => {
+  assert.ok(BLOCKED_ROUTES.has('PUT /api/model-slots'));
+});
+
+check('a LoRA picked for a slot is not offered as your own LoRA', () => {
+  const mine = 'sub\\my-ingredients-v3.safetensors';
+  assert.equal(isUserLora(mine), true);
+  withChoices({ 'ltx25-loras.cast': mine }, {}, () => assert.equal(isUserLora(mine), false));
+});
+
+check('edits: a picked draft LoRA always wins, the stock one picked included', () => {
+  const have = new Set([EDIT_LIGHTNING_2509]);
+  withChoices({ 'qwen.lightning': 'mine.safetensors' }, {}, () => assert.equal(editLightning(have), 'mine.safetensors'));
+  const stockLightning = slotFile('qwen.lightning');
+  withChoices({ 'qwen.lightning': stockLightning }, {}, () => assert.equal(editLightning(have), stockLightning));
+});
+
+check('a missing picked file: the message says it was chosen in Setup, and a failed render too', () => {
+  withChoices({ 'ltx25.videoVae': 'gone.safetensors' }, { OPENFIELD_LTX25_VIDEO_VAE: CUSTOM['ltx25.videoVae'] }, () => {
+    const b = byId(activeBundles(), 'ltx25');
+    const st = statusFor(b, listing(b.files.map((f) => f.file).filter((f) => f !== 'gone.safetensors')), new Set());
+    const msg = reasonFor([st], ['ltx25'])!;
+    assert.ok(msg.includes('gone.safetensors (models/vae/; slot "LTX-2.5 video: Video VAE", chosen in Setup > Models)'), msg);
+    assert.match(msg, /A file chosen in Setup or set in \.env must sit in that folder/);
+    const ltx = ENTRIES.find((e) => loads(e.file, slotFile('ltx25.transformer', {})))!;
+    const note = slotFailureNote(ltx.build(), null)!;
+    assert.ok(note.includes('gone.safetensors (slot "LTX-2.5 video: Video VAE", chosen in Setup > Models;'), note);
+    assert.ok(!note.includes(CUSTOM['ltx25.videoVae']), note);
+  });
+});
+
+check('only the core install\'s stock files are required when absent', () => {
+  for (const id of ['qwen.model', 'qwen.textEncoder', 'ltx25.transformer', 'ltx25.upscaler'] as const) assert.ok(CORE_FILES.has(slotFile(id, {})), id);
+  for (const id of ['qwen.editModel', 'ltx25-loras.cast', 'flux2.model', 'h3.model', 'zimage.control'] as const) assert.ok(!CORE_FILES.has(slotFile(id, {})), id);
+});
+
+check('familyHealth: only a required file that is missing is an error', () => {
+  const slot = (present: boolean | null, required: boolean) => ({ present, required }) as ModelSlotState;
+  const fam = (...slots: ModelSlotState[]) => ({ slots }) as ModelFamilyState;
+  assert.equal(familyHealth(fam(slot(true, true), slot(false, false))), 'ok', 'an optional stock file may be absent');
+  assert.equal(familyHealth(fam(slot(true, true), slot(false, true))), 'missing');
+  assert.equal(familyHealth(fam(slot(false, false), slot(false, false))), 'absent');
+  assert.equal(familyHealth(fam(slot(false, true), slot(false, false))), 'missing', 'a chosen file that is missing is an error even in an absent family');
+  assert.equal(familyHealth(fam(slot(null, true))), 'unknown');
 });
 
 report();

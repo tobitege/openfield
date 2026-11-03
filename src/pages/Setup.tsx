@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api, type BundleStatus } from '../api';
 import { useStore } from '../store';
 import { RenderTierPicker, VideoDecodePicker } from '../ui';
+import { ModelSlots } from '../ModelSlotsPanel';
 
 export default function Setup() {
   const [bundles, setBundles] = useState<BundleStatus[] | null>(null);
@@ -29,7 +30,8 @@ export default function Setup() {
             <dt>Check install</dt><dd className="mono">npm run doctor</dd>
           </dl>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0 12px' }}>
+        <ModelSlots onChanged={() => void load(true)} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '20px 0 12px' }}>
           <div className="label">Model bundles</div>
           <button type="button" className="btn sm" disabled={busy} onClick={() => void load(true)}>{busy ? 'Checking...' : 'Re-check'}</button>
         </div>

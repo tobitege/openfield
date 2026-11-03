@@ -44,6 +44,7 @@ import { transcribe } from './whisper.js';
 import { bundlesFor } from './models.js';
 import { modelsUnloaded } from './modelSwitch.js';
 import { blockingReason, clearPreflightCache, effectBlockingReason, preflight } from './preflight.js';
+import { loadSlotChoices, modelSlotsState, updateSlotChoices } from './modelSlots.js';
 import { effectById, effectPrompt } from '../src/effects.js';
 import { closePhoneSession, openPhoneSession, phoneSession } from './phone.js';
 import { load as loadClip, measureLoop, planBridge, planRegen, planTrim, scoreWindow, videoInfo, type SeamMeasure } from './seam.js';
@@ -65,6 +66,9 @@ if (config.judge.on && config.judge.password.length < MIN_PASSWORD) {
   console.error(`OPENFIELD_JUDGE is on, so OPENFIELD_JUDGE_PASSWORD must be set (${MIN_PASSWORD} characters or more). Not starting.`);
   process.exit(1);
 }
+
+// Setup > Models: the saved slot choices apply to every graph built from here on.
+loadSlotChoices();
 
 const app = Fastify({ bodyLimit: 64 * 1024 * 1024 });
 await app.register(websocket);
@@ -1811,6 +1815,15 @@ app.post('/api/engine/start', async (_req, reply) => {
 app.get('/api/preflight', async (req) => {
   const force = !!(req.query as any)?.refresh;
   return { bundles: await preflight(force) };
+});
+
+/** Setup > Models: every model slot, the file it loads, and what ComfyUI lists for it. */
+app.get('/api/model-slots', async (req) => modelSlotsState(!!(req.query as { refresh?: string } | undefined)?.refresh));
+/** Body { choices: { [slot id]: file | null } }; null goes back to .env or the stock file. */
+app.put('/api/model-slots', async (req, reply) => {
+  const err = updateSlotChoices((req.body as { choices?: unknown } | undefined)?.choices);
+  if (err) return reply.code(400).send({ error: err });
+  return modelSlotsState();
 });
 
 // ---------- style preambles ----------

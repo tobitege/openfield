@@ -267,7 +267,7 @@ export async function result(jobId: string): Promise<JobResult> {
   if (job.status !== 'succeeded') {
     const err = job.error as any;
     const message = String(err?.message ?? err?.detail ?? job.status).trim().slice(0, 500);
-    // The graph it ran tells whether it loaded a slot file set in .env.
+    // The graph it ran tells whether it loaded a file chosen for a slot.
     const graph = job.status === 'failed' && configuredSlots().length ? await apiWorkflow(job) : null;
     return {
       done: true,

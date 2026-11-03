@@ -47,7 +47,7 @@ export interface BundleStatus {
   missingNodes: { class: string; pack: string; url: string }[];
 }
 
-let cache: { at: number; value: BundleStatus[] } | null = null;
+let cache: { at: number; value: BundleStatus[]; seen: Record<string, Set<string>>; engine: boolean } | null = null;
 const TTL_MS = 15_000;
 
 /**
@@ -86,14 +86,22 @@ export function statusFor(b: Bundle, seen: Record<string, Set<string>>, nodes: S
   };
 }
 
-/** Status of every bundle. Cached briefly — /api/generate calls this per fire. */
-export async function preflight(force = false): Promise<BundleStatus[]> {
-  if (!force && cache && Date.now() - cache.at < TTL_MS) return cache.value;
-  const [seen, nodes] = await Promise.all([seenByFolder(), listNodeClasses()]);
-  const value = activeBundles().map((b) => statusFor(b, seen, nodes));
-  cache = { at: Date.now(), value };
-  return value;
+/** One read of the engine: bundle status, each folder's listing, and whether it answered. Cached briefly. */
+async function check(force: boolean) {
+  if (!force && cache && Date.now() - cache.at < TTL_MS) return cache;
+  // One request first: when the engine does not answer it, the folder listings
+  // would only fail the same way, each after its own timeout.
+  const nodes = await listNodeClasses();
+  const seen = nodes.size ? await seenByFolder() : {};
+  cache = { at: Date.now(), value: activeBundles().map((b) => statusFor(b, seen, nodes)), seen, engine: nodes.size > 0 };
+  return cache;
 }
+
+/** Status of every bundle. Cached briefly — /api/generate calls this per fire. */
+export const preflight = async (force = false): Promise<BundleStatus[]> => (await check(force)).value;
+
+/** What each models folder's loader lists (Setup > Models offers these), and whether the engine answered. */
+export const folderListings = async (force = false) => check(force);
 
 /** Invalidate after the engine restarts or new weights land. */
 export function clearPreflightCache(): void {
@@ -128,7 +136,7 @@ export function reasonFor(all: BundleStatus[], bundleIds: string[]): string | nu
   const hints = [
     ...(fetchable ? ['Run "npm run models" to fetch them, or see docs/MODELS.md.'] : []),
     // A configured file is never downloaded; say what has to match instead.
-    ...(configured ? ['A file set in .env must sit in that folder and match the name ComfyUI lists for it exactly, subfolder included.'] : []),
+    ...(configured ? ['A file chosen in Setup or set in .env must sit in that folder and match the name ComfyUI lists for it exactly, subfolder included.'] : []),
   ];
   return `${problems.join('; ')}. ${hints.join(' ')}`;
 }

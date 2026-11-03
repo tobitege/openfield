@@ -445,15 +445,18 @@ export const BUNDLES: Bundle[] = [
 
 export const bundle = (id: string): Bundle | undefined => BUNDLES.find((b) => b.id === id);
 
+/** The stock files of the core install (bundles that are not optional). */
+export const CORE_FILES = new Set(BUNDLES.filter((b) => !b.optional).flatMap((b) => b.files.map((f) => f.file)));
+
 export const bundleGb = (b: Bundle): number =>
   Math.round(b.files.reduce((n, f) => n + f.gb, 0) * 10) / 10;
 
 /**
  * The bundles as this install runs them: a stock file whose model slot loads
- * another file (set by the slot's variable in .env, see
- * server/graphs/slots.ts) is swapped for that file, so preflight checks for
- * the file the graphs actually load and the installer does not fetch the
- * stock one in its place. Without such variables this returns BUNDLES
+ * another file (chosen in Setup > Models, or set by the slot's variable in
+ * .env, see server/graphs/slots.ts) is swapped for that file, so preflight
+ * checks for the file the graphs actually load and the installer does not
+ * fetch the stock one in its place. Without such choices this returns BUNDLES
  * unchanged. BUNDLES itself always holds the stock files: docs/MODELS.md is
  * generated from it.
  */
@@ -467,7 +470,7 @@ export function activeBundles(env: NodeJS.ProcessEnv = process.env): Bundle[] {
       files: b.files.map((f) => {
         const c = swaps.get(f.file);
         // Never downloaded, so it adds nothing to the bundle's download size.
-        return c ? { ...f, file: c.file, slot: { id: c.slot.id, origin: slotOrigin(c.slot.id) }, gb: 0 } : f;
+        return c ? { ...f, file: c.file, slot: { id: c.slot.id, origin: slotOrigin(c.slot.id, env) }, gb: 0 } : f;
       }),
     };
   });

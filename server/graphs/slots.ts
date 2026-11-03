@@ -5,15 +5,20 @@
  *
  * Each slot has a stock file (the one its bundle in server/models.ts
  * downloads), the ComfyUI models folder its loader lists, and an environment
- * variable. The file a slot loads is the variable's value from the environment
- * or .env when it is set, else the stock file.
+ * variable. The file a slot loads is, first match wins:
+ *
+ *   1. the choice made in Setup > Models (stored by the server, see
+ *      server/modelSlots.ts, and handed in through setSlotChoices),
+ *   2. the slot's variable in the environment or .env,
+ *   3. the stock file.
  *
  * A value is the name exactly as ComfyUI lists it in that loader, so a file in
  * a subfolder keeps its folder prefix (ComfyUI on Windows writes it with a
  * backslash: ltx25\my-transformer.safetensors).
  *
  * Builders call slotFile() while they build a graph, not when a module loads,
- * so a test or a script can set or clear the variables at run time.
+ * so a choice applies to the next render without a restart, and a test or a
+ * script can set or clear the variables at run time.
  */
 
 export type SlotDir =
@@ -105,14 +110,36 @@ export function modelSlot(id: SlotId): ModelSlot {
   return s;
 }
 
-export type SlotSource = 'env' | 'stock';
+export const isSlotId = (id: string): id is SlotId => BY_ID.has(id);
+
+export type SlotChoices = Partial<Record<SlotId, string>>;
+
+/** The Setup choices. Empty outside the server (scripts, tests, the workflow export). */
+let choices: SlotChoices = {};
+
+/** Replace the Setup choices. Unknown slot ids and empty values are dropped. */
+export function setSlotChoices(next: Readonly<Record<string, string>>): void {
+  const clean: SlotChoices = {};
+  for (const [id, file] of Object.entries(next)) {
+    const v = typeof file === 'string' ? file.trim() : '';
+    if (isSlotId(id) && v) clean[id] = v;
+  }
+  choices = clean;
+}
+
+export const slotChoices = (): Readonly<SlotChoices> => choices;
+
+export type SlotSource = 'setup' | 'env' | 'stock';
 
 /**
- * The file a slot loads and where that name came from. A variable that names
- * the stock file counts as stock: it changes nothing.
+ * The file a slot loads and where that name came from. A choice in Setup
+ * always counts, even the stock file: it is how Setup undoes a variable. A
+ * variable that names the stock file counts as stock: it changes nothing.
  */
 export function resolveSlot(id: SlotId, env: NodeJS.ProcessEnv = process.env): { file: string; source: SlotSource } {
   const s = modelSlot(id);
+  const chosen = choices[id];
+  if (chosen) return { file: chosen, source: 'setup' };
   const fromEnv = (env[s.env] ?? '').trim();
   if (fromEnv && fromEnv !== s.stock) return { file: fromEnv, source: 'env' };
   return { file: s.stock, source: 'stock' };
@@ -130,17 +157,19 @@ export interface ConfiguredSlot {
 export function configuredSlots(env: NodeJS.ProcessEnv = process.env): ConfiguredSlot[] {
   return MODEL_SLOTS.flatMap((s) => {
     const r = resolveSlot(s.id, env);
-    return r.source === 'stock' ? [] : [{ slot: s, file: r.file }];
+    return r.file === s.stock ? [] : [{ slot: s, file: r.file }];
   });
 }
 
 /**
  * A slot and where its file came from, for messages:
- * `slot "LTX-2.5 video: Transformer", set by OPENFIELD_LTX25_TRANSFORMER`.
+ * `slot "LTX-2.5 video: Transformer", set by OPENFIELD_LTX25_TRANSFORMER`, or
+ * `…, chosen in Setup > Models`.
  */
-export function slotOrigin(id: SlotId): string {
+export function slotOrigin(id: SlotId, env: NodeJS.ProcessEnv = process.env): string {
   const s = modelSlot(id);
-  return `slot "${FAMILY.get(s.family)!.label}: ${s.label}", set by ${s.env}`;
+  const by = resolveSlot(id, env).source === 'setup' ? 'chosen in Setup > Models' : `set by ${s.env}`;
+  return `slot "${FAMILY.get(s.family)!.label}: ${s.label}", ${by}`;
 }
 
 type GraphNode = { inputs?: Record<string, unknown> } | undefined;
@@ -165,8 +194,8 @@ function loadedBy(graph: Record<string, unknown>, nodeIds: string[], configured:
   return configured.filter((c) => values.has(c.file));
 }
 
-const described = (slots: ConfiguredSlot[]) =>
-  slots.map((c) => `${c.file} (${slotOrigin(c.slot.id)}; the stock file is ${c.slot.stock})`).join(' and ');
+const described = (slots: ConfiguredSlot[], env: NodeJS.ProcessEnv) =>
+  slots.map((c) => `${c.file} (${slotOrigin(c.slot.id, env)}; the stock file is ${c.slot.stock})`).join(' and ');
 
 /**
  * For a failed render: the configured slot files it depends on, as a sentence
@@ -182,11 +211,11 @@ export function slotFailureNote(graph: Record<string, unknown>, nodeId: string |
   if (!configured.length) return null;
   const failed = nodeId !== null && nodeId in graph ? nodeId : null;
   const own = failed ? loadedBy(graph, [failed], configured) : [];
-  if (own.length) return `The failed node loads ${described(own)}.`;
+  if (own.length) return `The failed node loads ${described(own, env)}.`;
   const feeding = loadedBy(graph, failed ? upstream(graph, failed) : Object.keys(graph), configured);
   if (!feeding.length) return null;
   const lead = failed ? 'The failed node takes its input from' : 'This render loads';
-  return `${lead} ${described(feeding)}; a file that is not made for this model can load fine and make a later node fail.`;
+  return `${lead} ${described(feeding, env)}; a file that is not made for this model can load fine and make a later node fail.`;
 }
 
 /** A failed render's error message, followed by its slotFailureNote when there is one (graph null: none). */
@@ -196,10 +225,12 @@ export function withSlotNote(message: string, graph: Record<string, unknown> | n
 }
 
 /**
- * Drop every slot variable from this process, so the graphs built afterwards
- * use the stock files. `npm run workflows` calls this: the exported workflows
- * are the shared examples in the repo and must not pick up one machine's .env.
+ * Drop every slot variable from this process and every Setup choice, so the
+ * graphs built afterwards use the stock files. `npm run workflows` calls this:
+ * the exported workflows are the shared examples in the repo and must not pick
+ * up one machine's settings.
  */
 export function clearSlotOverrides(env: NodeJS.ProcessEnv = process.env): void {
   for (const s of MODEL_SLOTS) delete env[s.env];
+  choices = {};
 }

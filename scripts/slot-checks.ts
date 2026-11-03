@@ -1,12 +1,13 @@
 /**
  * Shared by the model slot tests (scripts/test-model-slots.ts for all slots,
  * scripts/test-slot-family.ts for one family): the check runner, a configured
- * file name for every slot, and the exported workflows built on the stock files.
- * Importing it changes nothing; each test clears the slot variables itself.
+ * file name for every slot (as a variable and as a Setup pick), and the
+ * exported workflows built on the stock files. Importing it changes nothing;
+ * each test clears the slot variables and choices itself.
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { MODEL_SLOTS, clearSlotOverrides, type ModelSlot } from '../server/graphs/slots.js';
+import { MODEL_SLOTS, clearSlotOverrides, setSlotChoices, type ModelSlot } from '../server/graphs/slots.js';
 import { BUNDLES, downloadPlan, type Bundle } from '../server/models.js';
 import { ENTRIES, OUT } from './export-workflows.js';
 
@@ -34,6 +35,8 @@ export type Graph = Record<string, { class_type: string; inputs: Record<string, 
 export const STOCK_NAMES = MODEL_SLOTS.map((s) => s.stock);
 // Names as ComfyUI on Windows lists files in a subfolder.
 export const CUSTOM = Object.fromEntries(MODEL_SLOTS.map((s) => [s.id, `custom\\${s.id}.safetensors`])) as Record<string, string>;
+// A file picked in Setup > Models, distinct from the variable's.
+export const PICKED = Object.fromEntries(MODEL_SLOTS.map((s) => [s.id, `picked\\${s.id}.safetensors`])) as Record<string, string>;
 export const envFor = (slots: readonly ModelSlot[]): NodeJS.ProcessEnv => Object.fromEntries(slots.map((s) => [s.env, CUSTOM[s.id]]));
 
 /** Run fn with exactly these slot variables set in this process, then clear every slot variable. */
@@ -45,6 +48,14 @@ export function withEnv<T>(env: NodeJS.ProcessEnv, fn: () => T): T {
   } finally {
     clearSlotOverrides();
   }
+}
+
+/** Run fn with these Setup choices and slot variables, then clear both. */
+export function withChoices<T>(choices: Record<string, string>, env: NodeJS.ProcessEnv, fn: () => T): T {
+  return withEnv(env, () => {
+    setSlotChoices(choices);
+    return fn();
+  });
 }
 
 export { ENTRIES };

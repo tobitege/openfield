@@ -10,13 +10,15 @@
  *   - a failed render names the slot and the file;
  *   - activeBundles() lists the configured files, `npm run models` fetches
  *     neither them nor the stock files they replace, and preflight checks for
- *     them and names slot, file and variable when one is missing.
+ *     them and names slot, file and variable when one is missing;
+ *   - a file picked in Setup > Models wins over the variable, in the graphs
+ *     and in the manifest.
  */
 import assert from 'assert/strict';
 import { MODEL_SLOTS, SLOT_FAMILIES, clearSlotOverrides, modelSlot, resolveSlot, slotFailureNote, slotFile, slotOrigin } from '../server/graphs/slots.js';
 import { BUNDLES, activeBundles } from '../server/models.js';
 import { reasonFor, statusFor } from '../server/preflight.js';
-import { CUSTOM, ENTRIES, built, byId, check, envFor, fetched, listing, loads, report, stock, withEnv, type Graph } from './slot-checks.js';
+import { CUSTOM, ENTRIES, PICKED, built, byId, check, envFor, fetched, listing, loads, report, stock, withChoices, withEnv, type Graph } from './slot-checks.js';
 
 // This machine's .env may set slots; every check starts from none.
 clearSlotOverrides();
@@ -127,6 +129,27 @@ check(`the bundles holding its files (${holders.join(', ')}) list the configured
       assert.ok(!byId(active, b).files.some((x) => x.file === s.stock), `${b} still lists ${s.stock}`);
     }
   }
+});
+
+check('a Setup pick wins over the variable: every graph loads it, the manifest marks it chosen in Setup', () => {
+  const picks = Object.fromEntries(slots.map((s) => [s.id, PICKED[s.id]]));
+  withChoices(picks, env, () => {
+    for (const s of slots) assert.deepEqual(resolveSlot(s.id), { file: PICKED[s.id], source: 'setup' });
+    const left = ENTRIES.flatMap((e) => {
+      const text = built(e);
+      return slots.filter((s) => text.includes(JSON.stringify(CUSTOM[s.id])) || text.includes(JSON.stringify(s.stock))).map((s) => `${e.file}: ${s.id}`);
+    });
+    assert.deepEqual(left, []);
+    const a = activeBundles();
+    for (const s of slots) {
+      assert.ok(uses.some((e) => built(e).includes(JSON.stringify(PICKED[s.id]))), `no graph loads ${PICKED[s.id]}`);
+      for (const b of holders.filter((h) => byId(BUNDLES, h).files.some((f) => f.file === s.stock))) {
+        const f = byId(a, b).files.find((x) => x.file === PICKED[s.id]);
+        assert.deepEqual(f?.slot, { id: s.id, origin: slotOrigin(s.id) }, `${b}: ${s.id}`);
+        assert.match(f!.slot!.origin, /, chosen in Setup > Models$/);
+      }
+    }
+  });
 });
 
 check('every other bundle and every other slot\'s file is unchanged', () => {

@@ -60,8 +60,8 @@ export const EDIT_LIGHTNING_2509 = 'Qwen-Image-Edit-2509-Lightning-8steps-V1.0-b
 export const EDIT_ANGLES_LORA = 'Qwen-Edit-2509-Multiple-angles.safetensors';
 
 /**
- * The draft Lightning LoRA for an edit. A file set for the qwen.lightning
- * slot always wins; on the stock file, the one distilled for
+ * The draft Lightning LoRA for an edit. A file chosen for the qwen.lightning
+ * slot (Setup or .env) always wins; on the stock file, the one distilled for
  * Qwen-Image-Edit 2509 is preferred when ComfyUI lists it (have).
  */
 export function editLightning(have: Set<string>): string {

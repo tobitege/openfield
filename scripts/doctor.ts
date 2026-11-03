@@ -11,6 +11,7 @@ import { join } from 'path';
 import { config } from '../server/config.js';
 import { getStatus } from '../server/comfy.js';
 import { preflight } from '../server/preflight.js';
+import { loadSavedSlotChoices } from '../server/slotStore.js';
 import { apiUp, ensureProxy, isLocal, stopProxy } from '../server/engine.js';
 
 const c = {
@@ -72,6 +73,7 @@ if (!isLocal()) {
 
 // --- weights ---
 if (status.up) {
+  loadSavedSlotChoices();
   const bundles = await preflight(true);
   const core = bundles.filter((b) => !b.optional);
   const ready = bundles.filter((b) => b.ready);

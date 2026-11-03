@@ -1,6 +1,7 @@
 /** Client-side API + live socket. */
 import type { RenderTier, TierState } from './renderTier';
 import type { VideoDecode, VideoDecodeState } from './videoDecode';
+import type { ModelSlotsState } from './modelSlots';
 
 export interface Take {
   id: number;
@@ -144,6 +145,11 @@ export const api = {
   trash: (id: number) => j<{ ok: true }>(`/api/takes/${id}`, { method: 'DELETE' }),
   preflight: (refresh = false) =>
     j<{ bundles: BundleStatus[] }>(`/api/preflight${refresh ? '?refresh=1' : ''}`),
+  /** Setup > Models: every model slot and what ComfyUI lists for it. */
+  modelSlots: (refresh = false) => j<ModelSlotsState>(`/api/model-slots${refresh ? '?refresh=1' : ''}`),
+  /** Slot id -> file, or null to go back to .env or the stock file. */
+  setModelSlots: (choices: Record<string, string | null>) =>
+    j<ModelSlotsState>('/api/model-slots', { method: 'PUT', body: JSON.stringify({ choices }) }),
   preambles: () => j<Preamble[]>('/api/preambles'),
   addPreamble: (name: string, text: string) =>
     j<{ id: number }>('/api/preambles', { method: 'POST', body: JSON.stringify({ name, text }) }),

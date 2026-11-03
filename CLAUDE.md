@@ -115,9 +115,9 @@ than downloading silently past them.
 - **OpenField resolves models by exact filename.** A file with the right content
   and a slightly different name is a missing file. The names in
   `server/models.ts` are what the graph builders ask ComfyUI for, except for a
-  model slot (`server/graphs/slots.ts`) whose variable is set in `.env`: then
-  the configured name counts. Builders read a slot's file through `slotFile()`,
-  never as a literal; `npm run test:model-slots` enforces that.
+  model slot (`server/graphs/slots.ts`) picked in Setup > Models or set in
+  `.env`: then the chosen name counts. Builders read a slot's file through
+  `slotFile()`, never as a literal; `npm run test:model-slots` enforces that.
 - **`COMFY_MODELS_DIR` is not necessarily where ComfyUI reads from.** ComfyUI's
   `extra_model_paths.yaml` frequently redirects model folders to another drive.
   The installer therefore asks the running engine what it can see and only falls

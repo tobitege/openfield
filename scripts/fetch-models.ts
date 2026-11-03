@@ -15,8 +15,8 @@
  * into place only when curl finishes, so an interrupted 21GB pull picks up
  * where it stopped and is never mistaken for a finished file.
  *
- * A file set for a model slot in .env (server/graphs/slots.ts) is checked for
- * under its configured name and never downloaded.
+ * A file chosen for a model slot (Setup > Models or .env, server/graphs/slots.ts)
+ * is checked for under its chosen name and never downloaded.
  */
 import { spawn } from 'child_process';
 import { existsSync, mkdirSync, renameSync, statSync } from 'fs';
@@ -25,6 +25,7 @@ import { activeBundles, bundleGb, downloadPlan, type Bundle, type ModelFile } fr
 import { config } from '../server/config.js';
 import { getStatus } from '../server/comfy.js';
 import { preflight } from '../server/preflight.js';
+import { loadSavedSlotChoices } from '../server/slotStore.js';
 
 const args = process.argv.slice(2);
 const has = (f: string) => args.includes(f);
@@ -36,8 +37,9 @@ const valueOf = (f: string): string | undefined => {
 const DEST = valueOf('--dest') || config.comfyModelsDir;
 const TOKEN = process.env.HF_TOKEN || '';
 const DRY = has('--dry-run');
-// The manifest with any file a slot variable sets in place of the stock one it
-// replaces: such a file is checked for, never downloaded.
+// The manifest with every file chosen in Setup > Models or set in .env in place
+// of the stock one it replaces: such a file is checked for, never downloaded.
+loadSavedSlotChoices();
 const BUNDLES = activeBundles();
 
 const c = {
@@ -200,7 +202,7 @@ async function main(): Promise<void> {
   }
 
   for (const f of configured) {
-    console.log(c.warn(`Not found: models/${f.dir}/${f.file}, ${f.slot.origin}. It is not downloaded; put it there, or fix the name in .env.`));
+    console.log(c.warn(`Not found: models/${f.dir}/${f.file}, ${f.slot.origin}. It is not downloaded; put it there, or pick another file in Setup > Models or .env.`));
   }
 
   if (!todo.length) {

@@ -144,7 +144,7 @@ async function classify(name: string, dirs: string[]): Promise<{ family: LoraFam
 /** A LoRA name as ComfyUI lists it is yours: not one OpenField loads itself, nor a task LoRA. */
 export function isUserLora(name: string): boolean {
   const base = name.split(/[\\/]/).pop()!;
-  // A file set for a LoRA slot in .env is OpenField's own as well.
+  // A file chosen for a LoRA slot (Setup or .env) is OpenField's own as well.
   const slotted = configuredSlots().some((c) => c.slot.dir === 'loras' && c.file === name);
   return !BUILT_IN.has(base) && !slotted && !TASK_LORA.test(base);
 }
